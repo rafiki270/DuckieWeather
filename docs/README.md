@@ -12,6 +12,31 @@ gives a 20-second transmit interval for the 7-in-1 sensor. That makes passive
 reception a useful check even when pairing fails. The exact carrier and
 whether the sensor ever listens for a reply remain unverified.
 
+## Power and the transmit light
+
+The 7-in-1 roof unit **charges its own battery**. The
+[YT60233 specification sheet](https://images.thdstatic.com/catalog/pdfImages/d2/d2ac2aef-62e2-4bc8-a7a5-7b4bec9ae8dc.pdf)
+shows a three-cell **3.6 V, 2,000 mAh NiMH pack** (about 7.2 Wh nominal).
+The 100 × 70 mm panel is rated at 5.4 V and 200 mA at 38,000 lux.
+That is about 1.08 W in bright light. The battery covers the night and
+cloudy periods. The manual describes a plug inside the battery compartment
+and gives no routine external charging procedure. The console's 5 V supply
+is separate.
+
+From indoors, try a minute of zoomed video of the outdoor unit.
+[Item 10 in the sensor diagram](https://manuals.plus/m/999a16eeb5f434d617946258e6ee059e0b0ee3a9069730cc05efdafc7759aac3_optim.pdf#page=9)
+is the LED that flashes when the unit transmits, normally every 20 seconds.
+Seeing it flash would show that the sensor has power and attempts to
+transmit. A distant LED can be hard to see in daylight. Neither the LED
+nor these recordings can measure the remaining battery charge.
+
+When the unit is safely accessible for service, check for shading, dirt
+and a loose pack connector. VEVOR recommends a south-facing panel in the
+UK, tilted to the setting nearest the local latitude, and cleaning with a
+damp cloth every three months. If the LED stays dark on close inspection,
+follow the [outdoor sensor troubleshooting steps](https://manuals.plus/m/999a16eeb5f434d617946258e6ee059e0b0ee3a9069730cc05efdafc7759aac3_optim.pdf#page=62)
+before replacing the pack. No reset or battery inspection was done here.
+
 ## Receiver on dictator
 
 On 21 December 2026, macOS saw one **Nooelec NESDR SMArt v5** on a USB hub,
@@ -76,15 +101,9 @@ of the glass remains untested.
 | 867.980 MHz | 250 kS/s | 100 s | Short mast confirmed during this run. No valid packet. |
 | 868.180 MHz | 1.024 MS/s | 70 s | Strong intermittent signals around 868.3 MHz. |
 | 915.000 MHz | 1.024 MS/s | 75 s | No VEVOR reading on the US frequency. |
-| 433.920 MHz | 1.024 MS/s and 250 kS/s | 135 s and 95 s | Checked 43 weather-related decoders with the long mast fitted during the first run. No match. |
+| 433.920 MHz | 1.024 MS/s and 250 kS/s | 135 s and 95 s | Long mast fitted during the first run. No live match. Filtering later revealed a thermometer in both recordings. |
 | 868.350 MHz | 250 kS/s | 110 s | Narrow scan during the return to the short mast. No valid packet. |
 | 868.380 MHz | 2.048 MS/s | 130 s | Short mast confirmed. Repeating bursts near 868.34 MHz. No valid packet. |
-
-In the final recording, seven short bursts started about 0.92, 3.92, 6.92,
-9.92, 12.92, 15.92 and 18.92 seconds in. Their strongest tones were near
-868.316 and 868.364 MHz. This three-second pattern differs from the
-documented 20-second reporting interval. Longer overlapping transmissions
-made the channel busy. We could not attribute either signal to the roof.
 
 As a separate check, protocol 263 decoded a
 [public VEVOR recording](https://github.com/merbanan/rtl_433/issues/3020#issuecomment-2269393236)
@@ -93,8 +112,80 @@ and checksum also succeeded on that file. This verifies the decoding method
 on a known sample. It does not establish YT60233 compatibility or diagnose
 the console or transmitter.
 
-For the next comparison, keep the short mast and receiver settings fixed.
-If the console still works, first record any saved all-in-one sensor ID.
-If the roof unit’s indicator is visible from indoors, check whether it
-flashes every 20 seconds as described in the manual. Avoid a factory reset
-while checking for a saved pairing.
+### Wider survey
+
+The short mast stayed indoors behind the closed window. We recorded
+overlapping windows sequentially at 2.4 MS/s and 40.2 dB gain, keeping
+the central 2 MHz of each for comparison. Each 65 s run allowed about
+three expected transmissions on a given frequency.
+
+| Band | Receiver centres in MHz |
+| --- | --- |
+| 863–870 MHz | 863.86, 865.60, 867.35, 868.30, 869.10 |
+| 902–928 MHz | 902.91, 904.77, 906.63, 908.49, 910.35, 912.21, 914.07, 915.93, 917.79, 919.65, 921.51, 923.37, 925.23, 927.09 |
+
+All 19 recordings contained 64.2–65.0 seconds of samples, 20 min 23 s
+in total. None produced a weather reading or a valid VEVOR checksum.
+The tuner printed `[R82XX] PLL not locked!` once on each startup.
+The same strong bursts near 868.3 MHz appeared at three different tuner
+settings. No independent calibration was available for the quieter bands.
+
+We used 83 weather and temperature decoders live with `-Y minmax`, then
+replayed the IQ recordings with `-Y classic`. Both used `-Y autolevel`.
+A separate search checked the known VEVOR preamble and checksum at 8 kHz
+steps across each window, using 88 and 89 µs symbols. In an offline
+comparison, the same search recovered the public sample at the centre
+and 1 MHz to either side after resampling. This comparison checks the
+software. It cannot establish the sensitivity of the antenna or tuner.
+
+### A separate thermometer on 433.92 MHz
+
+Narrowing the recording to the carrier near 433.919 MHz recovered three
+reports at 12.72, 65.72 and 118.72 seconds. All passed the integrity check
+in [rtl_433 protocol 73](https://github.com/merbanan/rtl_433/blob/25.12/src/devices/lacrosse_tx141x.c).
+They shared a sensor ID and reported **4.0 °C, 71% relative humidity and
+low battery** on channel 1. The low-battery flag belongs to this
+thermometer. We have no battery reading for the roof unit.
+
+The decoder calls this format `LaCrosse-TX141THBv2`. Other brands use it
+too. To reproduce the first three decodes, shift the carrier to baseband,
+low-pass filter with a 3.8–6.2 kHz transition, and decimate 1.024 MS/s
+to 256 kS/s. For each 0.65 s clip, scale the 98th percentile magnitude to
+92 counts in unsigned 8-bit IQ centred on 127.5. Run
+`rtl_433 -c 0 -r clip_433.9192M_256k.cu8 -R 73 -Y level=-10 -F json`.
+In the second recording, averaging the two copies of the pulse envelope
+294 ms apart recovered the same reading at 35.64 s.
+
+We then fitted the long mast for a 115.45 s recording covering
+433.05–434.79 MHz, centred on 433.92 MHz at 2.4 MS/s and 40.2 dB gain.
+The wide recording produced no direct decoder match or VEVOR checksum.
+After filtering and decimating to 240 kS/s, the same thermometer appeared
+at 48.409 and 101.409 s. Both reports passed the integrity check and gave
+**4.1 °C, 71% humidity and low battery**. The 53 s interval and the data
+format distinguish this transmitter from the expected 7-in-1 reports.
+
+### Heating signals near 868.3 MHz
+
+The main 868.3 MHz bursts are a strong match for **tado° heating traffic**.
+There are tado° devices on site. [tado° confirms the 868 MHz link](https://support.tado.com/en/articles/3557440-how-does-the-tado-internet-bridge-communicate-with-other-tado-devices)
+for its Internet Bridge systems. More specific evidence comes from comparing
+the 868.380 MHz recording with the independent Freedo measurements.
+
+| Measured locally | Published tado° behaviour |
+| --- | --- |
+| Two tones near 868.316 and 868.364 MHz, about 50,000 symbols/s | [Two-frequency modulation at 49.99 kbaud, about 25 kHz either side of the centre](https://github.com/CappyT/freedo/blob/2f598cc99453aee3fa106c1bcc2b9e11a67962eb/hardware/radio/README.md#L326-L328) |
+| 21 frames spanning 79.34 ms or 254 spanning 1.004 s, starts 3.97 ms apart | [The bridge wakes devices with 21 or 254 frames at 4 ms intervals](https://github.com/CappyT/freedo/blob/2f598cc99453aee3fa106c1bcc2b9e11a67962eb/docs/PROTOCOL.md#L2425-L2433) |
+| A separate 10.1 ms burst every 3 s, first seen 0.92 s into the recording | [A device searching for its coordinator can send a 10 ms request every 3 s](https://github.com/CappyT/freedo/blob/2f598cc99453aee3fa106c1bcc2b9e11a67962eb/docs/PROTOCOL.md#L2780-L2785) |
+
+Some busy periods also line up 20 seconds apart. In two
+recordings, all six of those samples had a symbol rate near 50 kbaud and
+five showed the same 3.97 ms spacing. Timing alone cannot confirm a
+weather report, identify a particular thermostat or show that a tado°
+device has lost contact. No heating settings were changed.
+
+## Next check
+
+If the LED is visible, compare the flash times with a fresh 868 MHz
+recording using the short mast. Look for bursts at the same delay after
+several flashes. If the console still works, record any saved all-in-one
+sensor ID before trying to pair again.
