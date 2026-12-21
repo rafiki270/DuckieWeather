@@ -183,6 +183,40 @@ five showed the same 3.97 ms spacing. Timing alone cannot confirm a
 weather report, identify a particular thermostat or show that a tado°
 device has lost contact. No heating settings were changed.
 
+### Filtering the heating traffic
+
+We decoded the public radio framing in four saved recordings, using
+[Freedo’s measured radio settings](https://github.com/CappyT/freedo/blob/2f598cc99453aee3fa106c1bcc2b9e11a67962eb/hardware/radio/README.md#L326-L328)
+and the [TI CC1101 packet checksum](https://www.ti.com/lit/an/swra111e/swra111e.pdf).
+The receiver looked for the repeated D391 sync word at 49.99 kbaud, read
+the length and checked the CRC-16. We used only times, lengths and frame
+types. No heating payload was decrypted.
+
+| Centre | Duration | Frames passing CRC | Strong activity outside these frames |
+| --- | ---: | ---: | ---: |
+| 868.380 MHz | 129.280 s | 7,596 | 68.5 ms |
+| 868.300 MHz | 64.662 s | 4,186 | 1.0 ms |
+| 868.350 MHz | 110.100 s | 7,903 | 70.0 ms |
+| 868.180 MHz | 69.888 s | 2,385 | 58.0 ms |
+
+Of 22,070 valid frames, 21,603 matched the 12-byte wake-up format.
+The rest comprised 315 data frames, 151 acknowledgements and one beacon.
+The first seven three-second bursts in the 868.380 MHz recording were
+valid 52-byte broadcasts. Their purpose and sender remain unconfirmed.
+
+We measured power across 868.250–868.410 MHz in 0.5 ms bins and counted
+bins more than 6 dB above each recording's median. Of 88.59 s of strong
+activity, **99.78% overlapped verified frames** including a 0.1 ms margin
+on each side. The remaining 197.5 ms included gaps in wake-up sequences
+and a brief downward frequency sweep. No recording contained three
+remaining bursts spaced 20 s apart within 0.1 s.
+
+On temporary copies we blanked those frame times and replayed both
+decoder modes with all 83 weather and temperature protocols. We also
+repeated the separate VEVOR pattern search. Neither approach recovered a
+weather reading. Blanking also hides simultaneous transmissions. A weak
+signal or an unsupported sensor format could still go undetected.
+
 ## Next check
 
 If the LED is visible, compare the flash times with a fresh 868 MHz
